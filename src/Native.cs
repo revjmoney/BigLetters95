@@ -10,6 +10,10 @@ public interface INative {
     void SetCaps(bool on);
     bool RegisterPanic(IntPtr hwnd);
     void UnregisterPanic(IntPtr hwnd);
+    bool OfficeHolds();        // another Office of Useless Software program holds Ctrl+Alt+Q
+    void HoldOffice();
+    void BroadcastLeave();     // tells every Office program to leave
+    int LeaveMessage { get; }
     bool StartHook(Action<Key95> onKey);
     void StopHook();
     bool Copy(string text);
@@ -49,6 +53,17 @@ public class RealNative : INative {
     }
     public bool RegisterPanic(IntPtr hwnd) { return RegisterHotKey(hwnd, HotkeyId, 0x4003, 0x51); }   // Ctrl+Alt+Q, no repeat
     public void UnregisterPanic(IntPtr hwnd) { UnregisterHotKey(hwnd, HotkeyId); }
+
+    // Ctrl+Alt+Q is shared by the Office of Useless Software: the first program holds the key and this mutex,
+    // later ones listen, and the holder's broadcast makes them all leave.
+    public const string OfficeMutex = @"Local\OfficeOfUselessSoftware.QuitKey", OfficeLeave = "OfficeOfUselessSoftware.Leave";
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int RegisterWindowMessage(string s);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+    Mutex office; int leave;
+    public bool OfficeHolds() { Mutex m; if (Mutex.TryOpenExisting(OfficeMutex, out m)) { m.Dispose(); return true; } return false; }
+    public void HoldOffice() { if (office == null) office = new Mutex(false, OfficeMutex); }
+    public void BroadcastLeave() { PostMessage((IntPtr)0xFFFF, LeaveMessage, IntPtr.Zero, IntPtr.Zero); }
+    public int LeaveMessage { get { if (leave == 0) leave = RegisterWindowMessage(OfficeLeave); return leave; } }
 
     public bool StartHook(Action<Key95> onKey) {
         StopHook();

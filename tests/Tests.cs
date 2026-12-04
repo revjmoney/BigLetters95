@@ -13,6 +13,11 @@ class FakeNative : INative {
     public void SetCaps(bool on) { Caps = on; }
     public bool RegisterPanic(IntPtr h) { Host = h; PanicRegistered = HotkeyOk; return HotkeyOk; }
     public void UnregisterPanic(IntPtr h) { PanicRegistered = false; }
+    public bool Office, Held; public int Broadcasts;
+    public bool OfficeHolds() { return Office; }
+    public void HoldOffice() { Held = true; }
+    public void BroadcastLeave() { Broadcasts++; }
+    public int LeaveMessage { get { return 0xC0DE; } }
     public bool StartHook(Action<Key95> s) { if (!HookOk) return false; Sink = s; return true; }
     public void StopHook() { Sink = null; }
     public bool Copy(string t) { if (!CopyOk) return false; Clip = t; Copies++; return true; }
@@ -135,6 +140,22 @@ static class Tests {
         z.Panic(); Ok(z.N.Caps, "panic at amnesty puts Caps Lock back on");
         Rig h = new Rig(null); h.N.HotkeyOk = false; h.Go(); Ok(h.F.Ended && h.F.Current == null, "no hotkey, no start");
     }
+    static void SharedQuit() {
+        Rig a = new Rig(null).Go();
+        Ok(a.F.Holder && a.N.Held && a.N.PanicRegistered, "first Office program holds the key");
+        a.Panic(); Ok(a.F.Ended && a.N.Broadcasts == 1, "holder's Ctrl+Alt+Q sends everyone home");
+        Rig b = new Rig(null); b.N.HotkeyOk = false; b.N.Office = true; b.Go();
+        Ok(!b.F.Ended && !b.F.Holder && !b.N.Held && b.F.Current != null, "starts as a listener when an Office program holds the key");
+        b.N.HotkeyOk = true; b.F.TakeKey(); Ok(b.F.Holder && b.N.Held && b.N.PanicRegistered, "listener takes the key once it is free");
+        b.Panic(); Ok(b.F.Ended && b.N.Broadcasts == 1, "new holder broadcasts");
+        Rig c = new Rig(Rec(2, 600, "0", 3)); c.N.HotkeyOk = false; c.N.Office = true; c.Go(); string was = c.Saved;
+        Ok(c.To(8, true), "listener reaches the market"); Until(delegate { return c.N.Sink != null; });
+        SendMessage(c.N.Host, 0xC0DE, IntPtr.Zero, IntPtr.Zero); Pump(150);
+        Ok(c.F.Ended && !c.N.Caps && c.N.Sink == null && c.N.Broadcasts == 0, "leave message releases everything and does not echo");
+        Ok(c.Saved == was && c.N.Copies == 0, "leave message saves and copies nothing");
+        Rig d = new Rig(null); d.N.HotkeyOk = true; d.Go(); SendMessage(d.N.Host, 0xC0DE, IntPtr.Zero, IntPtr.Zero); Pump(20);
+        Ok(d.F.Ended && !d.N.PanicRegistered && d.N.Broadcasts == 0, "holder leaves on another program's broadcast too");
+    }
     static void CloseEverywhere() {
         foreach (int s in Stages) {
             Rig g = new Rig(Rec(2, 600, "0", 3)).Go();
@@ -223,7 +244,7 @@ static class Tests {
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         try {
             if (args.Length == 2 && args[0] == "/shots") { Shots(args[1]); return 0; }
-            Action[] all = { Economy, Score, Notary, PanicEverywhere, CloseEverywhere, Keys, Court, Records, Whole, Sound };
+            Action[] all = { Economy, Score, Notary, PanicEverywhere, SharedQuit, CloseEverywhere, Keys, Court, Records, Whole, Sound };
             foreach (Action a in all) { try { a(); } catch (Exception e) { fails++; Console.WriteLine("FAIL " + a.Method.Name + ": " + e); } Console.WriteLine("ran " + a.Method.Name); }
         } finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
         Console.WriteLine(passes + " passed, " + fails + " failed");

@@ -95,7 +95,7 @@ Then begin your engagement:
 
 *This section is not a joke.*
 
-- **Emergency exit:** **Ctrl+Alt+Q** quits from any window and restores Caps Lock to how it was at launch. If that shortcut is taken by another program, BigLetters95 refuses to start. The X on every window works too.
+- **Emergency exit:** **Ctrl+Alt+Q** quits from any window and restores Caps Lock to how it was at launch. Ctrl+Alt+Q is shared with the other programs from the Office of Useless Software: one press closes all of them. If a different program has taken the shortcut, BigLetters95 refuses to start. The X on every window works too.
 - **Keyboard hook:** it installs a system-wide low-level hook only while the Letter Market is open and while a granted appeal is waiting for its letter. The hook sees key presses in every program, reacts only to A to Z and Caps Lock, and never blocks or changes a key. Per-letter counts stay in memory and appear in the audit window. **Avoid typing passwords while the market is open**, as with any program that watches keys.
 - **Caps Lock:** it turns Caps Lock on for the market and for an appeal, and restores it afterward. If it ever sticks on, press it.
 - **Clipboard:** a completed visit **overwrites your clipboard** with a receipt. If Caps Lock is already on at launch, it turns Caps Lock off, replaces the clipboard with an amnesty receipt immediately, and the visit ends there.

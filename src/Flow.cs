@@ -29,7 +29,9 @@ public class Flow {
 
     public bool Start() {
         IntPtr h = host.Handle;
-        if (!Native.RegisterPanic(h)) { host.Dispose(); Ended = true; return false; }
+        if (Native.RegisterPanic(h)) { Holder = true; Native.HoldOffice(); }
+        else if (!Native.OfficeHolds()) { host.Dispose(); Ended = true; return false; }
+        else { retry = new Timer(); retry.Interval = 5000; retry.Tick += delegate { TakeKey(); }; retry.Start(); }
         Rec = Record.Load(RecordPath);
         if (InitialCaps) Show(0, new AmnestyWindow(this)); else Next();
         return true;
@@ -115,8 +117,18 @@ public class Flow {
         return string.Format("[FORM 27-B/CAPS, VISIT {0}] {1} capital letters, {2} CU, {3} citations.\r\nScore {4} -> {5}. Appeal: {6}. Served by: Doris.",
             VisitNumber, Visit.Letters, Rules.Cu(Visit.Spent), Visit.Citations, Rec.Score, Projected().Score, a);
     }
-    // Ctrl+Alt+Q. Saves nothing, copies nothing.
-    public void Panic() { if (!Ended) { Release(); End(); } }
+    // Ctrl+Alt+Q. Saves nothing, copies nothing. The holder also sends the other Office programs home.
+    public void Panic() { if (!Ended) { if (Holder) Native.BroadcastLeave(); Release(); End(); } }
+    // Another Office program's Ctrl+Alt+Q.
+    public void Leave() { if (!Ended) { Release(); End(); } }
+    public bool Holder;
+    Timer retry;
+    // A listener takes over the key once the holder has gone.
+    public void TakeKey() {
+        if (Ended || Holder || !Native.RegisterPanic(host.Handle)) return;
+        Holder = true; Native.HoldOffice();
+        if (retry != null) { retry.Dispose(); retry = null; }
+    }
 
     // Safe to call from a crash handler, more than once.
     public void Release() {
@@ -127,7 +139,9 @@ public class Flow {
     public void End() {
         if (Ended) return;
         Ended = true;
-        Native.UnregisterPanic(host.Handle);
+        if (retry != null) { retry.Dispose(); retry = null; }
+        if (Holder) Native.UnregisterPanic(host.Handle);
+        Holder = false;
         BaseWindow w = Current; Current = null;
         if (w != null && !w.IsDisposed) { w.Close(); w.Dispose(); }
         host.Dispose();
@@ -145,9 +159,11 @@ public class Flow {
 
     class HostForm : Form {
         readonly Flow f;
-        public HostForm(Flow flow) { f = flow; ShowInTaskbar = false; }
+        // Never shown. ShowInTaskbar = false would give it a hidden owner, and the Office leave broadcast skips owned windows.
+        public HostForm(Flow flow) { f = flow; }
         protected override void WndProc(ref Message m) {
             if (m.Msg == RealNative.WM_HOTKEY) { f.Panic(); return; }
+            if (m.Msg != 0 && m.Msg == f.Native.LeaveMessage) { f.Leave(); return; }
             base.WndProc(ref m);
         }
     }
