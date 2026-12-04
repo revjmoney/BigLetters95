@@ -20,7 +20,7 @@ static class Program {
     }
     [STAThread]
     static void Main(string[] args) {
-        Application.EnableVisualStyles();
+        Application.EnableVisualStyles(); OfficeIcon.UseForWindows();
         if (Array.IndexOf(args, "/amnesty") >= 0) {
             bool ok = Record.Amnesty(Record.DefaultPath);
             MessageBox.Show(ok ? "Amnesty granted. We have never met." : "Amnesty denied. The file is in use.", "BigLetters95");
